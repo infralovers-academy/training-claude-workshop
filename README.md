@@ -47,7 +47,8 @@ Both scripts need only Python 3:
 
 ```shell
 python3 skills/kiln-pine-visuals/scripts/flow_diagram.py \
-  --title "How an order reaches the warehouse" --out order-process.svg \
+  --title "How an order reaches the warehouse" \
+  --source order-process.md --out order-process.svg \
   "Order placed" "Payment checked" "Picking" "Packing" "Shipped"
 python3 skills/kiln-pine-visuals/scripts/slide_deck.py outline.md --out deck.html
 ```
