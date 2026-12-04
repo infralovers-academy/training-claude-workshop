@@ -1,0 +1,594 @@
+<title>Animatic Studio</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<script type="application/json" id="claude-artifacts-manifest">{"permissions": []}</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@600;800&family=IBM+Plex+Mono:wght@500&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+<style>
+/* Layout: a storyboard desk. Shot cards on the left, the projection stage on the right, timeline under the stage. */
+:root {
+  --bg: #ECEEF2;
+  --panel: #FFFFFF;
+  --ink: #1B2130;
+  --muted: #5A6375;
+  --line: #D4D9E2;
+  --accent: #2C48A0;
+  --accent-ink: #FFFFFF;
+  --grid: rgba(120, 190, 215, 0.22);
+  --good: #2D7A4E;
+  --warn: #A5521B;
+  --stage: #0E121B;
+  /* Kiln & Pine scene palette: the content of the animatic, same in both themes */
+  --pine: #1F4D3A;
+  --kiln: #D9682B;
+  --sand: #F3EDE2;
+  --moss: #8FA89B;
+  --charcoal: #2B2B2B;
+  --font-display: "Archivo", "Helvetica Neue", Arial, sans-serif;
+  --font-body: "IBM Plex Sans", "Helvetica Neue", Arial, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #10141C; --panel: #191F2A; --ink: #E5E8EE; --muted: #98A1B3; --line: #2A3241;
+    --accent: #8EA6F0; --accent-ink: #0D1322; --grid: rgba(120, 190, 215, 0.10);
+    --good: #6CC594; --warn: #E89A62; color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #10141C; --panel: #191F2A; --ink: #E5E8EE; --muted: #98A1B3; --line: #2A3241;
+  --accent: #8EA6F0; --accent-ink: #0D1322; --grid: rgba(120, 190, 215, 0.10);
+  --good: #6CC594; --warn: #E89A62; color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body {
+  background: var(--bg); color: var(--ink); font-family: var(--font-body); font-size: 15px; line-height: 1.45;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-block: 16px 40px;
+}
+button, input, select, textarea { font: inherit; color: inherit; }
+button { cursor: pointer; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.wrap { max-width: 1280px; margin: 0 auto; display: flex; flex-direction: column; gap: 16px; }
+
+header { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px; }
+.brand { display: flex; align-items: baseline; gap: 10px; margin-right: auto; }
+.brand h1 { font-family: var(--font-display); font-weight: 800; font-size: 26px; letter-spacing: -0.01em; margin: 0; }
+.brand .tag { font-family: var(--font-mono); font-size: 12px; color: var(--muted); letter-spacing: 0.06em; text-transform: uppercase; }
+.boards { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.boards label { font-size: 13px; color: var(--muted); }
+.boards select { max-width: 260px; padding: 7px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); }
+.btn { border: 1px solid var(--line); background: var(--panel); border-radius: 8px; padding: 8px 14px; font-weight: 500; }
+.btn:hover { border-color: var(--accent); }
+.btn.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+.btn:disabled { opacity: 0.55; cursor: default; }
+.btn.small { padding: 5px 10px; font-size: 13px; }
+
+main { display: grid; gap: 20px; grid-template-columns: minmax(0, 1fr); align-items: start; }
+@media (min-width: 960px) { main { grid-template-columns: minmax(0, 0.95fr) minmax(0, 1.25fr); } .stagecol { position: sticky; top: calc(env(safe-area-inset-top, 0px) + 12px); order: 2; } .desk { order: 1; } }
+
+.panel { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 16px; display: flex; flex-direction: column; gap: 10px; }
+.panel h2 { font-family: var(--font-display); font-size: 15px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; margin: 0; color: var(--muted); }
+.desk { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+textarea, input[type=text], input[type=number], select.field { width: 100%; border: 1px solid var(--line); border-radius: 8px; background: transparent; padding: 7px 9px; }
+textarea { resize: vertical; min-height: 64px; }
+.row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.status { font-size: 13px; color: var(--muted); min-height: 1.2em; }
+.status.err { color: var(--warn); }
+
+.shots { display: flex; flex-direction: column; gap: 12px; }
+.shot {
+  border: 1px solid var(--line); border-radius: 10px; padding: 12px; display: grid; gap: 8px;
+  background-image: linear-gradient(var(--grid) 1px, transparent 1px), linear-gradient(90deg, var(--grid) 1px, transparent 1px);
+  background-size: 18px 18px; background-color: var(--panel);
+}
+.shot.current { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+.shot-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.shot-no { font-family: var(--font-mono); font-size: 12px; letter-spacing: 0.06em; color: var(--muted); }
+.shot-no b { color: var(--ink); font-weight: 500; }
+.shot-head .ok { margin-left: auto; display: flex; gap: 6px; align-items: center; font-size: 13px; }
+.shot.okd .ok { color: var(--good); }
+[hidden] { display: none !important; }
+.shot > label { font-size: 12px; color: var(--muted); display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.shot textarea, .shot input[type=text], .shot input[type=number], .shot select { font-size: 14px; color: var(--ink); }
+.grid3 { display: grid; grid-template-columns: 80px minmax(0, 1fr) minmax(0, 1fr); gap: 8px; }
+.grid3 label, .field-label { font-size: 12px; color: var(--muted); display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.rework { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; }
+.proposal { border-left: 3px solid var(--accent); padding: 6px 10px; font-size: 14px; display: grid; gap: 6px; }
+
+.stagecol { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.stage {
+  position: relative; width: 100%; max-width: 100%; aspect-ratio: 16 / 9; border-radius: 12px; overflow: hidden;
+  background: var(--stage); color: var(--sand); isolation: isolate;
+}
+.scene { position: absolute; inset: 0; display: grid; place-items: center; transition: background-color 0.4s; }
+.scene[data-tone=pine] { background: var(--pine); color: var(--sand); }
+.scene[data-tone=kiln] { background: var(--kiln); color: var(--sand); }
+.scene[data-tone=sand] { background: var(--sand); color: var(--pine); }
+.scene[data-tone=moss] { background: var(--moss); color: var(--charcoal); }
+.scene svg.pic { width: 34%; height: auto; max-height: 52%; overflow: visible; }
+.endcard { text-align: center; padding: 0 10%; display: grid; gap: 0.6em; }
+.endcard .t { font-family: var(--font-display); font-weight: 800; font-size: clamp(18px, 3.4vw, 40px); line-height: 1.1; text-wrap: balance; }
+.endcard .s { font-family: var(--font-mono); font-size: clamp(10px, 1.2vw, 13px); letter-spacing: 0.1em; text-transform: uppercase; opacity: 0.75; }
+.slate { position: absolute; top: 3%; left: 3%; right: 3%; display: flex; justify-content: space-between; font-family: var(--font-mono); font-size: clamp(9px, 1.1vw, 12px); letter-spacing: 0.08em; opacity: 0.8; z-index: 2; }
+.caption {
+  position: absolute; left: 6%; right: 6%; bottom: 6%; text-align: center; z-index: 2;
+  font-family: var(--font-body); font-weight: 500; font-size: clamp(12px, 1.9vw, 21px); line-height: 1.3;
+  background: rgba(14, 18, 27, 0.72); color: #F3EDE2; padding: 0.4em 0.8em; border-radius: 6px; text-wrap: balance;
+}
+.caption:empty { display: none; }
+.m-pop { animation: pop 0.6s cubic-bezier(.2,.9,.3,1.3) both; }
+.m-slide { animation: slide 0.9s cubic-bezier(.2,.8,.2,1) both; }
+.m-zoom { animation: zoom var(--dur, 5s) linear both; }
+.m-pan { animation: pan var(--dur, 5s) linear both; }
+@keyframes pop { from { transform: scale(0.4); opacity: 0; } to { transform: none; opacity: 1; } }
+@keyframes slide { from { transform: translateX(-60%); opacity: 0; } to { transform: none; opacity: 1; } }
+@keyframes zoom { from { transform: scale(0.9); } to { transform: scale(1.18); } }
+@keyframes pan { from { transform: translateX(-12%); } to { transform: translateX(12%); } }
+@media (prefers-reduced-motion: reduce) { .m-pop, .m-slide, .m-zoom, .m-pan { animation: none; } }
+
+.controls { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.tc { font-family: var(--font-mono); font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; margin-left: auto; }
+.timeline { display: flex; gap: 3px; height: 26px; }
+.seg { position: relative; flex: var(--w) 1 0; min-width: 0; border-radius: 4px; background: var(--line); border: 0; padding: 0; overflow: hidden; }
+.seg .fill { position: absolute; inset: 0 auto 0 0; width: 0; background: var(--accent); opacity: 0.85; }
+.seg span { position: relative; font-family: var(--font-mono); font-size: 11px; color: var(--ink); }
+.seg.okd { box-shadow: inset 0 -3px 0 var(--good); }
+.meta { display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: 13px; color: var(--muted); }
+.meta b { color: var(--ink); font-weight: 600; }
+.note { font-size: 12px; color: var(--muted); }
+.example-flag { font-family: var(--font-mono); font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; border: 1px solid var(--line); border-radius: 999px; padding: 2px 8px; color: var(--muted); }
+</style>
+
+<div class="wrap">
+  <header>
+    <div class="brand"><h1>Animatic Studio</h1><span class="tag">storyboard to motion</span></div>
+    <div class="boards">
+      <label for="boardSel">Storyboard</label>
+      <select id="boardSel"></select>
+      <button class="btn small" id="delBtn" type="button">Delete</button>
+    </div>
+    <button class="btn primary" id="installBtn" type="button" hidden>Install as app</button>
+  </header>
+
+  <main>
+    <section class="stagecol" aria-label="Player">
+      <div class="stage" id="stage">
+        <div class="scene" id="scene"></div>
+        <div class="slate"><span id="slateL"></span><span id="slateR"></span></div>
+        <div class="caption" id="caption"></div>
+      </div>
+      <div class="controls">
+        <button class="btn primary" id="playBtn" type="button">Play</button>
+        <button class="btn" id="restartBtn" type="button">From the start</button>
+        <label class="row" id="voiceWrap" hidden><input type="checkbox" id="voiceChk"> Read lines aloud</label>
+        <span class="tc" id="tc">00:00:00</span>
+      </div>
+      <div class="timeline" id="timeline" aria-label="Shots"></div>
+      <div class="meta" id="meta"></div>
+    </section>
+
+    <section class="desk">
+      <div class="panel">
+        <h2>New storyboard</h2>
+        <label class="field-label" for="topic">What is the video about?</label>
+        <textarea id="topic" placeholder="How a new colleague's first week works, from laptop to first commit"></textarea>
+        <div class="row">
+          <button class="btn primary" id="genBtn" type="button">Write storyboard</button>
+          <button class="btn" id="stopBtn" type="button" hidden>Stop</button>
+        </div>
+        <div class="status" id="genStatus" role="status"></div>
+        <p class="note" id="claudeNote">Claude writes a 30-second storyboard. Each request counts toward the usage limits of whoever uses the app.</p>
+      </div>
+
+      <div class="panel">
+        <div class="row"><h2 id="boardTitle">Shots</h2><span class="example-flag" id="exampleFlag" hidden>Example</span></div>
+        <div class="status" id="saveStatus" role="status"></div>
+        <div class="shots" id="shots"></div>
+      </div>
+    </section>
+  </main>
+</div>
+
+<script type="module">
+// ---------- Pictograms (static markup written here, never from data) ----------
+const S = 'fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"';
+const ICONS = {
+  laptop: `<rect x="18" y="22" width="64" height="42" rx="4" ${S}/><path d="M10 74h80l-6 8H16z" ${S}/>`,
+  cart: `<path d="M10 20h12l10 40h44l8-28H28" ${S}/><circle cx="38" cy="74" r="6" ${S}/><circle cx="70" cy="74" r="6" ${S}/>`,
+  card: `<rect x="12" y="26" width="76" height="48" rx="6" ${S}/><path d="M12 40h76M22 62h20" ${S}/>`,
+  check: `<circle cx="50" cy="50" r="36" ${S}/><path d="M32 51l12 12 24-26" ${S}/>`,
+  shelf: `<path d="M14 14v74M86 14v74M14 38h72M14 64h72" ${S}/><rect x="22" y="22" width="18" height="16" ${S}/><rect x="50" y="46" width="22" height="18" ${S}/>`,
+  parcel: `<path d="M50 14l34 16v40L50 86 16 70V30z" ${S}/><path d="M16 30l34 16 34-16M50 46v40" ${S}/>`,
+  truck: `<path d="M8 28h50v36H8zM58 40h18l14 14v10H58" ${S}/><circle cx="26" cy="72" r="7" ${S}/><circle cx="72" cy="72" r="7" ${S}/>`,
+  phone: `<rect x="30" y="10" width="40" height="80" rx="7" ${S}/><path d="M44 78h12" ${S}/>`,
+  mail: `<rect x="12" y="24" width="76" height="52" rx="5" ${S}/><path d="M12 28l38 28 38-28" ${S}/>`,
+  people: `<circle cx="36" cy="34" r="12" ${S}/><circle cx="66" cy="38" r="10" ${S}/><path d="M14 82c2-16 12-24 22-24s20 8 22 24M56 82c2-12 6-18 12-18s14 6 16 18" ${S}/>`,
+  chart: `<path d="M14 86h74M22 76V54M42 76V36M62 76V46M82 76V22" ${S}/>`,
+  clock: `<circle cx="50" cy="50" r="36" ${S}/><path d="M50 28v24l16 10" ${S}/>`,
+  idea: `<path d="M36 70c0-10-12-16-12-32a26 26 0 0 1 52 0c0 16-12 22-12 32z" ${S}/><path d="M38 80h24M42 90h16" ${S}/>`,
+  pan: `<circle cx="42" cy="54" r="26" ${S}/><path d="M66 46l26-12" ${S}/><path d="M30 24c0-6 6-6 6-12M44 24c0-6 6-6 6-12" ${S}/>`,
+  endcard: ""
+};
+const ICON_NAMES = Object.keys(ICONS);
+const MOTIONS = ["pop", "slide", "zoom", "pan"];
+const TONES = ["pine", "kiln", "sand", "moss"];
+const FPS = 25;
+
+// ---------- Example (shown until the viewer makes their own) ----------
+const EXAMPLE = {
+  id: "example", example: true, title: "Monday at Kiln & Pine",
+  topic: "How an order moves from the Kiln & Pine web shop to the parcel van",
+  shots: [
+    { seconds: 5, see: "A customer orders a cast iron pan on the Kiln & Pine website", said: "\"Monday, 9:02. An order comes in.\"", icon: "cart", motion: "pop", tone: "pine", ok: false },
+    { seconds: 5, see: "The order appears in the warehouse list, marked as paid", said: "\"Payment checked, the warehouse sees it.\"", icon: "check", motion: "slide", tone: "moss", ok: false },
+    { seconds: 6, see: "Hands pick the pan from a shelf and put it into a double box", said: "\"Cast iron always gets the double box.\"", icon: "shelf", motion: "zoom", tone: "pine", ok: false },
+    { seconds: 5, see: "The box is taped shut, a delivery note goes on top", said: "\"Packed before noon.\"", icon: "parcel", motion: "pop", tone: "kiln", ok: false },
+    { seconds: 5, see: "The parcel service van drives off the yard", said: "\"3 pm pickup. It leaves today.\"", icon: "truck", motion: "pan", tone: "pine", ok: false },
+    { seconds: 4, see: "End card: Kiln & Pine on sand", said: "(music only)", icon: "endcard", motion: "pop", tone: "sand", ok: false }
+  ]
+};
+
+// ---------- State ----------
+let boards = [];             // the viewer's own storyboards
+let board = clone(EXAMPLE);  // the one on the desk
+let t = 0, playing = false, lastTs = 0, shownShot = -1;
+let sample = null, db = null, userId = null, tts = null;
+let genCtl = null;
+const proposals = {};        // shot index -> {text, shot}
+
+const $ = (id) => document.getElementById(id);
+function clone(x) { return JSON.parse(JSON.stringify(x)); }
+function total() { return board.shots.reduce((a, s) => a + s.seconds, 0); }
+function shotAt(time) {
+  let acc = 0;
+  for (let i = 0; i < board.shots.length; i++) { acc += board.shots[i].seconds; if (time < acc) return i; }
+  return board.shots.length - 1;
+}
+function startOf(i) { return board.shots.slice(0, i).reduce((a, s) => a + s.seconds, 0); }
+function tc(sec) {
+  const f = Math.floor((sec % 1) * FPS), s = Math.floor(sec) % 60, m = Math.floor(sec / 60);
+  return [m, s, f].map((n) => String(n).padStart(2, "0")).join(":");
+}
+function stripQuotes(s) { return String(s).replace(/^["“„]+|["”“]+$/g, ""); }
+
+// ---------- Stage ----------
+function renderScene(i, restart) {
+  const shot = board.shots[i]; if (!shot) return;
+  const scene = $("scene");
+  scene.dataset.tone = TONES.includes(shot.tone) ? shot.tone : "pine";
+  scene.replaceChildren();
+  if (shot.icon === "endcard") {
+    const box = document.createElement("div"); box.className = "endcard m-" + (shot.motion || "pop");
+    const ti = document.createElement("div"); ti.className = "t"; ti.textContent = board.title;
+    const sub = document.createElement("div"); sub.className = "s"; sub.textContent = board.example ? "Cooked outside. Shipped with care." : "Animatic Studio";
+    box.append(ti, sub); scene.append(box);
+  } else {
+    const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+    svg.setAttribute("viewBox", "0 0 100 100"); svg.setAttribute("class", "pic m-" + (MOTIONS.includes(shot.motion) ? shot.motion : "pop"));
+    svg.setAttribute("aria-hidden", "true");
+    svg.style.setProperty("--dur", shot.seconds + "s");
+    svg.innerHTML = ICONS[shot.icon] ?? ICONS.idea; // static markup from ICONS only
+    scene.append(svg);
+  }
+  const said = stripQuotes(shot.said);
+  $("caption").textContent = said === "(music only)" ? "" : said;
+  $("slateL").textContent = `SHOT ${String(i + 1).padStart(2, "0")} · ${shot.seconds} S`;
+  $("slateR").textContent = board.title.toUpperCase().slice(0, 40);
+  document.querySelectorAll(".shot").forEach((el, k) => el.classList.toggle("current", k === i));
+  if (restart && playing && tts && $("voiceChk").checked && said !== "(music only)") {
+    tts.speak(said).catch(() => {});
+  }
+}
+function renderTimeline() {
+  const tl = $("timeline"); tl.replaceChildren();
+  board.shots.forEach((s, i) => {
+    const b = document.createElement("button");
+    b.type = "button"; b.className = "seg" + (s.ok ? " okd" : ""); b.style.setProperty("--w", s.seconds);
+    b.title = `Shot ${i + 1}`; b.setAttribute("aria-label", `Go to shot ${i + 1}`);
+    const fill = document.createElement("div"); fill.className = "fill";
+    const lab = document.createElement("span"); lab.textContent = i + 1;
+    b.append(fill, lab);
+    b.onclick = () => { t = startOf(i); shownShot = -1; paint(); };
+    tl.append(b);
+  });
+}
+function paint() {
+  const tot = total(); const i = shotAt(Math.min(t, tot - 0.001));
+  if (i !== shownShot) { renderScene(i, true); shownShot = i; }
+  $("tc").textContent = `${tc(t)} / ${tc(tot)}`;
+  const segs = $("timeline").children;
+  board.shots.forEach((s, k) => {
+    const st = startOf(k), frac = Math.max(0, Math.min(1, (t - st) / s.seconds));
+    if (segs[k]) segs[k].firstChild.style.width = (frac * 100) + "%";
+  });
+}
+function tick(ts) {
+  if (!playing) return;
+  const dt = lastTs ? (ts - lastTs) / 1000 : 0; lastTs = ts; t += dt;
+  if (t >= total()) { t = total(); playing = false; $("playBtn").textContent = "Play"; }
+  paint();
+  if (playing) requestAnimationFrame(tick);
+}
+$("playBtn").onclick = () => {
+  if (playing) { playing = false; $("playBtn").textContent = "Play"; tts?.stop?.(); return; }
+  if (t >= total()) t = 0;
+  playing = true; lastTs = 0; shownShot = -1; $("playBtn").textContent = "Pause";
+  requestAnimationFrame(tick);
+};
+$("restartBtn").onclick = () => { t = 0; shownShot = -1; paint(); };
+
+// ---------- Desk ----------
+function renderMeta() {
+  const ok = board.shots.filter((s) => s.ok).length;
+  const meta = $("meta"); meta.replaceChildren();
+  const add = (label, value) => { const s = document.createElement("span"); s.append(label + " "); const b = document.createElement("b"); b.textContent = value; s.append(b); meta.append(s); };
+  add("Shots", board.shots.length); add("Length", total() + " s"); add("Approved", `${ok} of ${board.shots.length}`);
+}
+function field(labelText, el) { const l = document.createElement("label"); l.append(labelText, el); return l; }
+function renderShots() {
+  $("boardTitle").textContent = board.title;
+  $("exampleFlag").hidden = !board.example;
+  const wrap = $("shots"); wrap.replaceChildren();
+  board.shots.forEach((s, i) => {
+    const card = document.createElement("article"); card.className = "shot" + (s.ok ? " okd" : "");
+    const head = document.createElement("div"); head.className = "shot-head";
+    const no = document.createElement("span"); no.className = "shot-no";
+    const nb = document.createElement("b"); nb.textContent = `SHOT ${String(i + 1).padStart(2, "0")}`;
+    no.append(nb, `  ${tc(startOf(i))}`);
+    const okL = document.createElement("label"); okL.className = "ok";
+    const okC = document.createElement("input"); okC.type = "checkbox"; okC.id = `ok-${i}`; okC.checked = !!s.ok;
+    okC.onchange = () => { edit(() => { s.ok = okC.checked; }); card.classList.toggle("okd", s.ok); renderTimeline(); paint(); };
+    okL.append(okC, "Looks right");
+    const watch = document.createElement("button"); watch.type = "button"; watch.className = "btn small"; watch.textContent = "Show";
+    watch.onclick = () => { t = startOf(i); shownShot = -1; paint(); };
+    head.append(no, watch, okL);
+
+    const see = document.createElement("textarea"); see.id = `see-${i}`; see.rows = 2; see.value = s.see;
+    see.oninput = () => edit(() => { s.see = see.value; });
+    const said = document.createElement("input"); said.type = "text"; said.id = `said-${i}`; said.value = s.said;
+    said.oninput = () => edit(() => { s.said = said.value; if (i === shownShot) renderScene(i, false); });
+
+    const g = document.createElement("div"); g.className = "grid3";
+    const sec = document.createElement("input"); sec.type = "number"; sec.min = 1; sec.max = 15; sec.id = `sec-${i}`; sec.value = s.seconds;
+    sec.onchange = () => edit(() => { s.seconds = clampSec(sec.value); sec.value = s.seconds; renderTimeline(); renderMeta(); paint(); });
+    const icon = document.createElement("select"); icon.className = "field"; icon.id = `icon-${i}`;
+    ICON_NAMES.forEach((n) => { const o = document.createElement("option"); o.value = n; o.textContent = n === "endcard" ? "end card" : n; icon.append(o); });
+    icon.value = s.icon; icon.onchange = () => edit(() => { s.icon = icon.value; if (i === shownShot) renderScene(i, false); });
+    const mot = document.createElement("select"); mot.className = "field"; mot.id = `mot-${i}`;
+    MOTIONS.forEach((n) => { const o = document.createElement("option"); o.value = n; o.textContent = n; mot.append(o); });
+    mot.value = s.motion; mot.onchange = () => edit(() => { s.motion = mot.value; if (i === shownShot) renderScene(i, false); });
+    g.append(field("Seconds", sec), field("Picture", icon), field("Motion", mot));
+
+    card.append(head, field("What we see", see), field("What is said", said), g);
+
+    if (sample) {
+      const rw = document.createElement("div"); rw.className = "rework";
+      const cmt = document.createElement("input"); cmt.type = "text"; cmt.id = `cmt-${i}`; cmt.placeholder = "What should change? e.g. warmer, shorter line";
+      const btn = document.createElement("button"); btn.type = "button"; btn.className = "btn small"; btn.textContent = "Rework with Claude";
+      btn.onclick = () => rework(i, cmt.value, btn);
+      rw.append(cmt, btn); card.append(rw);
+    }
+    const p = proposals[i];
+    if (p) {
+      const box = document.createElement("div"); box.className = "proposal";
+      const txt = document.createElement("div"); txt.textContent = p.text;
+      const acts = document.createElement("div"); acts.className = "row";
+      if (p.shot) {
+        const keep = document.createElement("button"); keep.type = "button"; keep.className = "btn small primary"; keep.textContent = "Keep";
+        keep.onclick = () => { edit(() => { board.shots[i] = { ...p.shot, ok: false }; }); delete proposals[i]; refresh(); };
+        acts.append(keep);
+      }
+      const drop = document.createElement("button"); drop.type = "button"; drop.className = "btn small"; drop.textContent = "Discard";
+      drop.onclick = () => { delete proposals[i]; renderShots(); };
+      acts.append(drop); box.append(txt, acts); card.append(box);
+    }
+    wrap.append(card);
+  });
+  document.querySelectorAll(".shot").forEach((el, k) => el.classList.toggle("current", k === shownShot));
+}
+function refresh() { renderShots(); renderTimeline(); renderMeta(); shownShot = -1; paint(); }
+function clampSec(v) { const n = Math.round(Number(v)); return Number.isFinite(n) ? Math.max(1, Math.min(15, n)) : 5; }
+
+// ---------- Boards and saving ----------
+function renderBoardSel() {
+  const sel = $("boardSel"); sel.replaceChildren();
+  const opts = board.example ? [board, ...boards] : boards.some((b) => b.id === board.id) ? boards : [board, ...boards];
+  if (!opts.some((b) => b.example)) opts.push(EXAMPLE);
+  opts.forEach((b) => { const o = document.createElement("option"); o.value = b.id; o.textContent = b.example ? b.title + " (example)" : b.title; sel.append(o); });
+  sel.value = board.id;
+  $("delBtn").hidden = board.example;
+  $("delBtn").textContent = "Delete";
+}
+$("boardSel").onchange = () => {
+  const id = $("boardSel").value;
+  board = id === "example" ? clone(EXAMPLE) : clone(boards.find((b) => b.id === id) || EXAMPLE);
+  for (const k in proposals) delete proposals[k];
+  t = 0; playing = false; $("playBtn").textContent = "Play"; renderBoardSel(); refresh();
+};
+let delArmed = false;
+$("delBtn").onclick = async () => {
+  if (board.example) return;
+  if (!delArmed) { delArmed = true; $("delBtn").textContent = "Click again to delete"; setTimeout(() => { delArmed = false; $("delBtn").textContent = "Delete"; }, 3000); return; }
+  delArmed = false;
+  const id = board.id;
+  boards = boards.filter((b) => b.id !== id);
+  if (db && userId) { try { await db.collection("data/users/" + userId).doc(id).delete(); } catch {} }
+  else saveLocal();
+  board = boards[0] ? clone(boards[0]) : clone(EXAMPLE);
+  renderBoardSel(); refresh();
+};
+
+let saveTimer = null, saving = false, saveAgain = false;
+function edit(fn) {
+  if (board.example) { // first edit turns the example into the viewer's own copy
+    board = { ...board, id: newId(), example: false, title: EXAMPLE.title + " (my copy)" };
+    boards.unshift(board); fn(); renderBoardSel(); refresh();
+  } else fn();
+  const own = boards.find((b) => b.id === board.id);
+  if (own && own !== board) Object.assign(own, clone(board));
+  renderMeta();
+  clearTimeout(saveTimer); saveTimer = setTimeout(save, 800);
+}
+function newId() { return "b" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6); }
+async function save() {
+  if (board.example) return;
+  if (saving) { saveAgain = true; return; }
+  saving = true;
+  const body = { title: board.title, topic: board.topic || "", shots: board.shots, updatedAt: Date.now() };
+  try {
+    if (db && userId) { await db.collection("data/users/" + userId).doc(board.id).set(body); $("saveStatus").textContent = "Saved to your Claude account."; }
+    else { saveLocal(); $("saveStatus").textContent = "Saved in this browser only."; }
+    $("saveStatus").classList.remove("err");
+  } catch (e) {
+    $("saveStatus").textContent = "Could not save. Your changes stay on screen; try again in a moment."; $("saveStatus").classList.add("err");
+  } finally {
+    saving = false; if (saveAgain) { saveAgain = false; save(); }
+  }
+}
+function saveLocal() { try { localStorage.setItem("animatic-boards", JSON.stringify(boards)); } catch {} }
+function loadLocal() { try { return JSON.parse(localStorage.getItem("animatic-boards") || "[]"); } catch { return []; } }
+function normalize(raw, fallbackTitle) {
+  const shots = Array.isArray(raw?.shots) ? raw.shots.slice(0, 8) : [];
+  const out = shots.map((s, i) => ({
+    seconds: clampSec(s?.seconds),
+    see: String(s?.see ?? "").slice(0, 300),
+    said: String(s?.said ?? "").slice(0, 300),
+    icon: ICON_NAMES.includes(s?.icon) ? s.icon : (i === shots.length - 1 ? "endcard" : "idea"),
+    motion: MOTIONS.includes(s?.motion) ? s.motion : "pop",
+    tone: TONES.includes(s?.tone) ? s.tone : "pine",
+    ok: !!s?.ok
+  }));
+  return { title: String(raw?.title || fallbackTitle || "Untitled storyboard").slice(0, 80), shots: out };
+}
+
+// ---------- Claude ----------
+const RULES = `House style: short, concrete, calm. No exclamation marks. No camera jargon.
+Each shot has:
+- "seconds": whole number
+- "see": one picture, at most 14 words
+- "said": one short spoken sentence in double quotes, or "(music only)"
+- "icon": exactly one of ${ICON_NAMES.filter((n) => n !== "endcard").join(", ")}, or "endcard" for the final card only
+- "motion": one of pop, slide, zoom, pan
+- "tone": one of pine, kiln, sand, moss (vary them; the end card is sand)`;
+function errText(e) {
+  switch (e?.code) {
+    case "not_granted": return "Claude is not allowed for this app. Allow it in the app's permissions to write storyboards.";
+    case "rate_limited": return "Too many requests or your usage limit is reached. Try again later.";
+    case "session_expired": return "Please sign in to Claude again.";
+    case "invalid_json": return "Claude's answer could not be read. Try again, perhaps with a shorter topic.";
+    case "refused": return "Claude declined this topic. Try different wording.";
+    case "cancelled": return "Stopped.";
+    default: return "Claude did not answer. Try again in a moment.";
+  }
+}
+$("genBtn").onclick = async () => {
+  const topic = $("topic").value.trim().slice(0, 2000);
+  if (!topic) { $("genStatus").textContent = "Describe the video first, one or two sentences are enough."; return; }
+  if (!sample) return;
+  genCtl = new AbortController();
+  $("genBtn").disabled = true; $("stopBtn").hidden = false; $("genStatus").classList.remove("err");
+  $("genStatus").textContent = "Thinking...";
+  try {
+    const raw = await sample.json(
+      `Write a storyboard for a 30-second explainer video.\nTopic: ${topic}\n\n${RULES}\n\nUse 4 to 6 shots whose seconds add up to exactly 30. The last shot is an end card of 4 seconds showing the video's title.\nReply with only JSON: {"title": string, "shots": [ ...shots ]}`,
+      { modelTier: "quick", cache: false, signal: genCtl.signal, onText: () => { $("genStatus").textContent = "Writing shots..."; } }
+    );
+    const nb = normalize(raw, topic.slice(0, 60));
+    if (!nb.shots.length) throw { code: "invalid_json" };
+    board = { id: newId(), example: false, topic, ...nb };
+    boards.unshift(board);
+    for (const k in proposals) delete proposals[k];
+    t = 0; renderBoardSel(); refresh(); save();
+    $("genStatus").textContent = "Done. Press Play.";
+  } catch (e) {
+    $("genStatus").textContent = errText(e); if (e?.code !== "cancelled") $("genStatus").classList.add("err");
+    if (e?.code === "not_granted") $("genBtn").hidden = true;
+  } finally {
+    $("genBtn").disabled = false; $("stopBtn").hidden = true; genCtl = null;
+  }
+};
+$("stopBtn").onclick = () => genCtl?.abort();
+
+async function rework(i, comment, btn) {
+  if (!sample) return;
+  const s = board.shots[i];
+  btn.disabled = true; btn.textContent = "Thinking...";
+  const outline = board.shots.map((x, k) => `${k + 1}. (${x.seconds}s) ${x.see} | ${x.said}`).join("\n");
+  try {
+    const raw = await sample.json(
+      `You are improving one shot of a 30-second storyboard titled "${board.title}".\nAll shots:\n${outline}\n\nRewrite shot ${i + 1}. Keep its seconds (${s.seconds}).\nReviewer comment: ${comment.trim() || "(none, make it clearer and more concrete)"}\n\n${RULES}\n\nReply with only JSON for that one shot: {"seconds": number, "see": string, "said": string, "icon": string, "motion": string, "tone": string}`,
+      { modelTier: "quick", cache: false }
+    );
+    const shot = normalize({ shots: [raw] }).shots[0];
+    shot.seconds = s.seconds;
+    if (s.icon === "endcard") shot.icon = "endcard";
+    proposals[i] = { text: `${shot.see} | ${shot.said} | ${shot.icon}, ${shot.motion}, ${shot.tone}`, shot };
+  } catch (e) {
+    proposals[i] = { text: errText(e), shot: null };
+  }
+  renderShots();
+}
+
+// ---------- Start ----------
+refresh(); renderBoardSel();
+boards = loadLocal().map((b) => ({ ...b, ...normalize(b, b.title) }));
+renderBoardSel();
+
+(async () => {
+  sample = await claude.use("sample");
+  if (!sample) { $("genBtn").hidden = true; $("claudeNote").textContent = "Claude is not available in this view. You can still play and edit storyboards."; }
+  renderShots();
+})();
+
+(async () => {
+  const [dbNs, user] = await Promise.all([claude.use("db"), claude.use("user")]);
+  if (!dbNs || !user) return;
+  try { userId = await user.id(); } catch { userId = null; }
+  if (!userId) return;
+  db = dbNs;
+  const timer = setTimeout(() => { $("saveStatus").textContent = "Your saved storyboards are taking long to load."; }, 10000);
+  try {
+    const snap = await db.collection("data/users/" + userId).orderBy("updatedAt", "desc").limit(30).get();
+    clearTimeout(timer);
+    const remote = snap.docs.map((d) => ({ id: d.id, example: false, topic: String(d.data()?.topic || ""), ...normalize(d.data(), "Untitled storyboard") }));
+    const localOnly = boards.filter((b) => !remote.some((r) => r.id === b.id));
+    boards = [...remote, ...localOnly];
+    if (board.example && boards.length === 0) { renderBoardSel(); return; }
+    renderBoardSel();
+  } catch {
+    clearTimeout(timer);
+    $("saveStatus").textContent = "Saved storyboards could not be loaded. New ones are kept in this browser.";
+    db = null;
+  }
+})();
+
+(async () => {
+  tts = await claude.use("tts");
+  if (tts) $("voiceWrap").hidden = false;
+})();
+
+(async () => {
+  const desktop = await claude.use("desktop");
+  if (desktop?.app?.dock) { desktop.app.dock.setIcon(drawIcon()).catch(() => {}); return; }
+  const btn = $("installBtn");
+  const offer = (state) => {
+    if (state === "opened" || state === "cancelled") return;
+    const canOpen = state === "installed" && desktop?.install?.open;
+    if (canOpen || state === "available") {
+      btn.hidden = false; btn.textContent = canOpen ? "Open app" : "Install as app";
+      btn.onclick = () => desktop.install[canOpen ? "open" : "request"]().then(offer, () => {});
+    } else btn.hidden = true;
+  };
+  try { offer(await desktop?.install?.state()); } catch {}
+})();
+
+function drawIcon() {
+  const c = document.createElement("canvas"); c.width = c.height = 256; const g = c.getContext("2d");
+  g.fillStyle = "#1F4D3A"; g.fillRect(0, 0, 256, 256);
+  g.fillStyle = "#F3EDE2"; g.fillRect(40, 64, 176, 128);
+  g.fillStyle = "#1F4D3A"; for (let k = 0; k < 6; k++) { g.fillRect(52 + k * 28, 70, 14, 10); g.fillRect(52 + k * 28, 176, 14, 10); }
+  g.fillStyle = "#D9682B"; g.beginPath(); g.moveTo(110, 100); g.lineTo(110, 156); g.lineTo(158, 128); g.closePath(); g.fill();
+  return c.toDataURL("image/png");
+}
+</script>

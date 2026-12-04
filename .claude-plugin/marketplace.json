@@ -1,0 +1,15 @@
+{
+  "name": "infralovers-claude-workshop",
+  "owner": {
+    "name": "Infralovers GmbH",
+    "url": "https://www.infralovers.com"
+  },
+  "description": "Example plugins for the Infralovers workshop Chat, Cowork, Code.",
+  "plugins": [
+    {
+      "name": "kiln-pine-visuals",
+      "source": "./",
+      "description": "Consistent diagrams, slide decks and video storyboards in the style of Kiln & Pine, a made-up shop."
+    }
+  ]
+}
