@@ -2,7 +2,7 @@
 name: kiln-pine-visuals
 description: Diagrams, slide decks and video storyboards in the Kiln & Pine house style. Use for any Kiln & Pine visual, process diagram, deck or storyboard.
 metadata:
-  version: "1.1.0"
+  version: "1.1.1"
   example: "Kiln & Pine is a made-up shop for the Infralovers workshop Chat, Cowork, Code"
 ---
 
@@ -32,22 +32,17 @@ and say which file name it should get.
 1. Pull the steps out of the user's text or file. Three to seven steps; merge
    or drop steps until it fits. Each step is two to four words, starting with a
    noun or a verb ("Payment checked", "Pick items")
-2. Run the script with a short title and the source file:
+2. Run the script with a short title:
 
    ```shell
    python3 "${CLAUDE_SKILL_DIR}/scripts/flow_diagram.py" \
      --title "How an order reaches the warehouse" \
-     --source order-process.md \
      --out order-process.svg \
      "Order placed" "Payment checked" "Picking" "Packing" "Shipped"
    ```
 
-3. Every diagram shows "Source: <file name>" in small Moss text at the bottom
-   left. The script draws it: pass the file the steps came from as
-   `--source`. If the steps came from chat text and not a file, leave
-   `--source` out and the script uses the diagram's own file name
-4. If `${CLAUDE_SKILL_DIR}` is empty, use the folder this file lives in
-5. Do not edit the SVG afterwards. If something should look different, the
+3. If `${CLAUDE_SKILL_DIR}` is empty, use the folder this file lives in
+4. Do not edit the SVG afterwards. If something should look different, the
    script is the place to change it
 
 ## Slide decks

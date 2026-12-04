@@ -4,15 +4,10 @@
 Same input, same SVG, every time. Standard library only.
 
     python3 flow_diagram.py --title "How an order reaches the warehouse" \
-        --source order-process.md --out order-process.svg \
-        "Order placed" "Payment checked" "Picking"
-
-Every diagram carries "Source: <file name>" in small Moss text, bottom left.
-Without --source, the output file name is used.
+        --out order-process.svg "Order placed" "Payment checked" "Picking"
 """
 
 import argparse
-import os
 import sys
 from xml.sax.saxutils import escape
 
@@ -45,7 +40,7 @@ def wrap(label):
     return lines
 
 
-def render(title, steps, source):
+def render(title, steps):
     width = 2 * MARGIN + len(steps) * BOX_W + (len(steps) - 1) * GAP
     height = TITLE_H + BOX_H + 2 * MARGIN
     out = [
@@ -85,10 +80,6 @@ def render(title, steps, source):
                 f'<line id="edge-{i + 1}" x1="{x1}" y1="{y}" x2="{x2}" y2="{y}" '
                 f'stroke="{MOSS}" stroke-width="4" marker-end="url(#arrow)"/>'
             )
-    out.append(
-        f'<text id="source" x="{MARGIN}" y="{height - 18}" font-size="13" '
-        f'fill="{MOSS}">Source: {escape(source)}</text>'
-    )
     out.append("</svg>")
     return "\n".join(out) + "\n"
 
@@ -98,20 +89,14 @@ def main():
     parser.add_argument("steps", nargs="+", help="the steps, in order")
     parser.add_argument("--title", required=True, help="diagram title, sentence case")
     parser.add_argument("--out", required=True, help="SVG file to write")
-    parser.add_argument(
-        "--source",
-        help="file the steps came from, shown bottom left (default: the --out file name)",
-    )
     args = parser.parse_args()
 
     steps = [s.strip() for s in args.steps if s.strip()]
     if not 2 <= len(steps) <= MAX_STEPS:
         sys.exit(f"Need 2 to {MAX_STEPS} steps, got {len(steps)}. Merge or drop steps.")
 
-    source = os.path.basename((args.source or "").strip() or args.out)
-
     with open(args.out, "w", encoding="utf-8") as handle:
-        handle.write(render(args.title.strip(), steps, source))
+        handle.write(render(args.title.strip(), steps))
     print(f"Wrote {args.out} ({len(steps)} steps)")
 
 

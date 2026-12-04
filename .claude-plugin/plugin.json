@@ -1,11 +1,11 @@
 {
   "name": "kiln-pine-visuals",
-  "version": "1.1.0",
+  "version": "1.1.1",
   "description": "Consistent diagrams, slide decks and video storyboards in the style of Kiln & Pine, a made-up shop. Example plugin for the Infralovers workshop Chat, Cowork, Code.",
   "author": {
     "name": "Infralovers GmbH",
     "url": "https://www.infralovers.com"
   },
-  "homepage": "https://github.com/infralovers/training-claude-workshop",
+  "homepage": "https://github.com/infralovers-academy/training-claude-workshop",
   "license": "MIT"
 }
