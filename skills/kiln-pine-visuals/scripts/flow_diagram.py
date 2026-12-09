@@ -22,26 +22,55 @@ BOX_W, BOX_H, GAP = 190, 96, 56
 MARGIN, TITLE_H = 48, 84
 MAX_STEPS = 7
 CHARS_PER_LINE = 13
+TITLE_CHAR_W = 16  # average width of a 28 px bold character, generous
+
+
+def split_long(word):
+    """Break a very long word (German compounds) into even, hyphenated parts."""
+    limit = CHARS_PER_LINE + 3
+    if len(word) <= limit:
+        return [word]
+    count = -(-len(word) // limit)
+    size = -(-len(word) // count)
+    parts = [word[i:i + size] for i in range(0, len(word), size)]
+    return [p + "-" for p in parts[:-1]] + [parts[-1]]
+
+
+def join(left, right):
+    """Join two pieces; a break added by split_long disappears again."""
+    if not left:
+        return right
+    return left[:-1] + right if left.endswith("-") else f"{left} {right}"
 
 
 def wrap(label):
-    """Split a label into at most two lines of roughly CHARS_PER_LINE."""
-    words, lines, current = label.split(), [], ""
+    """Split a label into at most three lines of roughly CHARS_PER_LINE."""
+    words = [part for word in label.split() for part in split_long(word)]
+    lines, current = [], ""
     for word in words:
-        candidate = f"{current} {word}".strip()
+        candidate = join(current, word)
         if len(candidate) <= CHARS_PER_LINE or not current:
             current = candidate
         else:
             lines.append(current)
             current = word
     lines.append(current)
-    if len(lines) > 2:
-        lines = [lines[0], " ".join(lines[1:])]
+    while len(lines) > 3:
+        lines = lines[:-2] + [join(lines[-2], lines[-1])]
     return lines
 
 
+def font_size(lines):
+    """21 px by default, smaller when a line is longer than the box allows."""
+    longest = max(len(line) for line in lines)
+    if longest <= CHARS_PER_LINE:
+        return 21
+    return max(12, int(21 * CHARS_PER_LINE / longest))
+
+
 def render(title, steps):
-    width = 2 * MARGIN + len(steps) * BOX_W + (len(steps) - 1) * GAP
+    boxes = 2 * MARGIN + len(steps) * BOX_W + (len(steps) - 1) * GAP
+    width = max(boxes, 2 * MARGIN + int(len(title) * TITLE_CHAR_W))
     height = TITLE_H + BOX_H + 2 * MARGIN
     out = [
         f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width} {height}" '
@@ -65,10 +94,12 @@ def render(title, steps):
             f'<rect x="{x}" y="{top}" width="{BOX_W}" height="{BOX_H}" rx="14" fill="{fill}"/>'
         )
         lines = wrap(step)
-        first_y = top + BOX_H / 2 - (len(lines) - 1) * 13 + 7
+        size = font_size(lines)
+        lead = round(size * 1.24)
+        first_y = top + BOX_H / 2 - (len(lines) - 1) * lead / 2 + size / 3
         for n, line in enumerate(lines):
             out.append(
-                f'<text x="{x + BOX_W / 2}" y="{first_y + n * 26}" font-size="21" '
+                f'<text x="{x + BOX_W / 2}" y="{first_y + n * lead:.1f}" font-size="{size}" '
                 f'font-weight="600" fill="{SAND}" text-anchor="middle">{escape(line)}</text>'
             )
         out.append("</g>")
@@ -95,8 +126,11 @@ def main():
     if not 2 <= len(steps) <= MAX_STEPS:
         sys.exit(f"Need 2 to {MAX_STEPS} steps, got {len(steps)}. Merge or drop steps.")
 
-    with open(args.out, "w", encoding="utf-8") as handle:
-        handle.write(render(args.title.strip(), steps))
+    try:
+        with open(args.out, "w", encoding="utf-8") as handle:
+            handle.write(render(args.title.strip(), steps))
+    except OSError as err:
+        sys.exit(f"Cannot write {args.out}: {err.strerror}. Does the folder exist?")
     print(f"Wrote {args.out} ({len(steps)} steps)")
 
 

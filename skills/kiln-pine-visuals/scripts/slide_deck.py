@@ -6,8 +6,9 @@ Same outline, same deck, every time. Standard library only.
     python3 slide_deck.py outline.md --out deck.html
 
 Outline format: "# Deck title", optional subtitle line, then "## Slide title"
-per slide with "- bullets" or "![](file.svg)" lines. Arrow keys or a click
-move between slides.
+per slide with "- bullets" or "![](file.svg)" lines. Images must be SVG
+files in the outline's folder; scripts and event handlers in them are removed.
+Arrow keys or a click move between slides.
 """
 
 import argparse
@@ -65,9 +66,12 @@ show(0);
 """
 
 
+IMAGE = re.compile(r"!\[[^\]]*\]\(\s*([^)\s]+)[^)]*\)")
+
+
 def parse(text):
     title, subtitle, slides = None, "", []
-    for raw in text.splitlines():
+    for number, raw in enumerate(text.splitlines(), start=1):
         line = raw.rstrip()
         if not line.strip():
             continue
@@ -78,7 +82,15 @@ def parse(text):
         elif title is not None and not slides and not subtitle:
             subtitle = line.strip()
         elif slides:
-            slides[-1]["items"].append(line.strip())
+            item = line.strip()
+            if item.startswith(("- ", "* ")) or IMAGE.search(item):
+                slides[-1]["items"].append(item)
+            else:
+                print(f"Line {number} skipped (not a bullet or an image): {item[:60]}",
+                      file=sys.stderr)
+        else:
+            print(f"Line {number} skipped (before the first slide): {line.strip()[:60]}",
+                  file=sys.stderr)
     if title is None:
         sys.exit("The outline needs a '# Deck title' line.")
     if not slides:
@@ -86,14 +98,29 @@ def parse(text):
     return title, subtitle, slides
 
 
+def clean_svg(svg):
+    """Drop anything in an SVG that could run code when the deck opens."""
+    svg = re.sub(r"<\?xml[^>]*\?>", "", svg)
+    svg = re.sub(r"<!DOCTYPE[^>]*>", "", svg, flags=re.I)
+    svg = re.sub(r"<script\b.*?</script\s*>", "", svg, flags=re.I | re.S)
+    svg = re.sub(r"<script\b[^>]*/>", "", svg, flags=re.I)
+    svg = re.sub(r"<foreignObject\b.*?</foreignObject\s*>", "", svg, flags=re.I | re.S)
+    svg = re.sub(r"\son[a-z]+\s*=\s*(\"[^\"]*\"|'[^']*'|[^\s>]+)", "", svg, flags=re.I)
+    svg = re.sub(r"(href\s*=\s*[\"'])\s*javascript:[^\"']*", r"\1#", svg, flags=re.I)
+    return svg.strip()
+
+
 def embed_svg(path, base):
-    full = path if os.path.isabs(path) else os.path.join(base, path)
+    full = os.path.realpath(os.path.join(base, path))
+    if os.path.commonpath([full, base]) != base:
+        sys.exit(f"The image {path} is outside the outline's folder; copy it there first.")
+    if not full.lower().endswith(".svg"):
+        sys.exit(f"The image {path} is not an SVG; only SVG files can be embedded.")
     try:
-        with open(full, encoding="utf-8") as handle:
-            svg = handle.read()
-    except OSError:
-        sys.exit(f"Cannot read the diagram {full}.")
-    return re.sub(r"<\?xml[^>]*\?>", "", svg).strip()
+        with open(full, encoding="utf-8-sig") as handle:
+            return clean_svg(handle.read())
+    except (OSError, UnicodeDecodeError):
+        sys.exit(f"Cannot read the diagram {path}.")
 
 
 def render(title, subtitle, slides, base):
@@ -107,7 +134,7 @@ def render(title, subtitle, slides, base):
     ]
     for n, slide in enumerate(slides, start=2):
         bullets = [i[2:].strip() for i in slide["items"] if i.startswith(("- ", "* "))]
-        images = re.findall(r"!\[[^\]]*\]\(([^)]+)\)", "\n".join(slide["items"]))
+        images = IMAGE.findall("\n".join(slide["items"]))
         if len(bullets) > MAX_BULLETS:
             sys.exit(f"Slide '{slide['title']}' has {len(bullets)} bullets, the limit is {MAX_BULLETS}.")
         parts.append('<section class="slide">')
@@ -135,11 +162,17 @@ def main():
     parser.add_argument("--out", required=True, help="HTML file to write")
     args = parser.parse_args()
 
-    with open(args.outline, encoding="utf-8") as handle:
-        title, subtitle, slides = parse(handle.read())
-    base = os.path.dirname(os.path.abspath(args.outline))
-    with open(args.out, "w", encoding="utf-8") as handle:
-        handle.write(render(title, subtitle, slides, base))
+    try:
+        with open(args.outline, encoding="utf-8-sig") as handle:
+            title, subtitle, slides = parse(handle.read())
+    except (OSError, UnicodeDecodeError):
+        sys.exit(f"Cannot read the outline {args.outline}; it must be a UTF-8 text file.")
+    base = os.path.dirname(os.path.realpath(args.outline))
+    try:
+        with open(args.out, "w", encoding="utf-8") as handle:
+            handle.write(render(title, subtitle, slides, base))
+    except OSError as err:
+        sys.exit(f"Cannot write {args.out}: {err.strerror}. Does the folder exist?")
     print(f"Wrote {args.out} ({len(slides) + 1} slides)")
 
 

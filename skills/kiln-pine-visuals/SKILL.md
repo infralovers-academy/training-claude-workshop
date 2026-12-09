@@ -2,7 +2,7 @@
 name: kiln-pine-visuals
 description: Diagrams, slide decks and video storyboards in the Kiln & Pine house style. Use for any Kiln & Pine visual, process diagram, deck or storyboard.
 metadata:
-  version: "1.1.1"
+  version: "1.1.2"
   example: "Kiln & Pine is a made-up shop for the Infralovers workshop Chat, Cowork, Code"
 ---
 
